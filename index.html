@@ -1,0 +1,975 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5">
+  <title>Озвучення тексту — Gemini TTS (MP3)</title>
+
+  <!-- Заздалегідь встановлюємо з'єднання з серверами, щоб перший запит виконувався швидше -->
+  <link rel="preconnect" href="https://generativelanguage.googleapis.com">
+  <link rel="dns-prefetch" href="https://generativelanguage.googleapis.com">
+  <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
+  <link rel="dns-prefetch" href="https://cdnjs.cloudflare.com">
+
+  <!-- Підключення бібліотеки lamejs для локального кодування в MP3 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/lamejs/1.2.1/lame.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+
+  <style>
+    :root {
+      --bg: #090b0f;
+      --panel: #131722;
+      --panel-2: #1c2130;
+      --border: #2a3245;
+      --text: #f0f4f8;
+      --muted: #9fa9bc;
+      --accent: #5fb3a3;
+      --accent-strong: #7fd6c4;
+      --danger: #ff6b6b;
+      --focus: #ffd166;
+      --radius-lg: 16px;
+      --radius-md: 12px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      font-size: 17px;
+      line-height: 1.6;
+    }
+
+    body {
+      padding: 24px 16px 80px;
+      max-width: 680px;
+      margin: 0 auto;
+    }
+
+    header {
+      margin-bottom: 24px;
+      text-align: center;
+    }
+
+    h1 {
+      font-size: 26px;
+      font-weight: 800;
+      margin: 0 0 6px;
+      letter-spacing: -0.02em;
+      color: #ffffff;
+    }
+
+    .subtitle {
+      color: var(--muted);
+      font-size: 15px;
+      margin: 0;
+    }
+
+    /* Секції та контейнери */
+    section {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      margin-bottom: 20px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+    }
+
+    section > h2 {
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: .08em;
+      color: var(--accent-strong);
+      margin: 0 0 16px;
+      font-weight: 700;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 8px;
+    }
+
+    label {
+      display: block;
+      font-size: 15px;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+
+    .field {
+      margin-bottom: 18px;
+    }
+
+    .field:last-child {
+      margin-bottom: 0;
+    }
+
+    .hint {
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: 8px;
+      line-height: 1.4;
+    }
+
+    /* Поля введення */
+    input[type="password"],
+    input[type="text"],
+    textarea,
+    select {
+      width: 100%;
+      background: var(--panel-2);
+      border: 2px solid var(--border);
+      border-radius: var(--radius-md);
+      color: var(--text);
+      padding: 14px;
+      font-size: 16px;
+      font-family: inherit;
+      -webkit-appearance: none;
+      appearance: none;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    textarea {
+      min-height: 160px;
+      resize: vertical;
+      line-height: 1.5;
+    }
+
+    select {
+      background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+      background-position: calc(100% - 20px) calc(1em + 6px), calc(100% - 15px) calc(1em + 6px);
+      background-size: 6px 6px, 6px 6px;
+      background-repeat: no-repeat;
+      padding-right: 44px;
+    }
+
+    /* Рамка фокусу для VoiceOver та клавіатури */
+    input:focus,
+    textarea:focus,
+    select:focus,
+    button:focus,
+    a:focus {
+      outline: 3px solid var(--focus);
+      outline-offset: 2px;
+      border-color: var(--focus);
+    }
+
+    .char-count-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 8px;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .char-count {
+      font-size: 13px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Кнопки */
+    button {
+      font-family: inherit;
+      font-size: 16px;
+      font-weight: 700;
+      border: none;
+      border-radius: var(--radius-md);
+      padding: 16px 20px;
+      cursor: pointer;
+      width: 100%;
+      transition: background-color 0.2s ease, transform 0.1s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #031411;
+    }
+
+    .btn-primary:active {
+      background: var(--accent-strong);
+      transform: scale(0.98);
+    }
+
+    .btn-primary[disabled] {
+      background: #2c3241;
+      color: #5c667a;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .btn-secondary {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 2px solid var(--border);
+    }
+
+    .btn-secondary:active {
+      background: var(--border);
+    }
+
+    /* Маленька кнопка для миттєвого очищення */
+    .btn-small {
+      width: auto;
+      padding: 8px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      border-radius: 8px;
+      background: rgba(255, 107, 107, 0.1);
+      color: var(--danger);
+      border: 1px solid rgba(255, 107, 107, 0.2);
+    }
+    
+    .btn-small:active {
+      background: rgba(255, 107, 107, 0.25);
+    }
+
+    .api-key-row {
+      display: flex;
+      gap: 10px;
+    }
+
+    .api-key-row input {
+      flex: 1;
+    }
+
+    .api-key-row button {
+      width: auto;
+      flex: 0 0 auto;
+      background: var(--panel-2);
+      border: 2px solid var(--border);
+      color: var(--text);
+      padding: 0 16px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    /* Радіокнопки */
+    fieldset {
+      border: 2px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px 16px 16px;
+      margin: 0 0 18px;
+    }
+
+    legend {
+      font-size: 14px;
+      font-weight: 700;
+      padding: 0 8px;
+      color: var(--accent-strong);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .radio-option {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 10px 6px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    .radio-option input[type="radio"] {
+      width: 24px;
+      height: 24px;
+      margin-top: 2px;
+      flex-shrink: 0;
+      accent-color: var(--accent);
+    }
+
+    .radio-option .opt-text {
+      flex: 1;
+    }
+
+    .radio-option .opt-title {
+      font-weight: 700;
+      font-size: 16px;
+      display: block;
+      margin-bottom: 2px;
+      cursor: pointer;
+    }
+
+    .radio-option .opt-desc {
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.4;
+      display: block;
+    }
+
+    /* Статуси */
+    #status {
+      margin-top: 16px;
+      font-size: 15px;
+      min-height: 24px;
+      padding: 12px;
+      border-radius: var(--radius-md);
+      display: none;
+      font-weight: 600;
+    }
+
+    #status[data-state="error"] {
+      display: block;
+      background: rgba(224, 122, 122, 0.15);
+      border: 1px solid var(--danger);
+      color: var(--danger);
+    }
+
+    #status[data-state="ok"] {
+      display: block;
+      background: rgba(95, 179, 163, 0.15);
+      border: 1px solid var(--accent);
+      color: var(--accent-strong);
+    }
+
+    #status[data-state="busy"] {
+      display: block;
+      background: rgba(159, 169, 188, 0.1);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+
+    /* Результат */
+    #resultBlock {
+      margin-top: 20px;
+      background: var(--panel-2);
+      border: 2px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 16px;
+    }
+
+    audio {
+      width: 100%;
+      margin-bottom: 16px;
+    }
+
+    .result-actions {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .result-actions > * {
+      flex: 1 1 180px;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0,0,0,0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    footer {
+      text-align: center;
+      color: var(--muted);
+      font-size: 13px;
+      margin-top: 40px;
+      padding: 0 8px;
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>Gemini TTS</h1>
+    <p class="subtitle" id="appSubtitle">Працює, використовуючи ваш безкоштовний API-ключ, який можна отримати на сайті aistudio.google.com</p>
+  </header>
+
+  <main>
+    <form id="ttsForm" novalidate>
+
+      <!-- Спрощена секція для API Ключа -->
+      <section aria-labelledby="key-heading">
+        <h2 id="key-heading">Ключ Gemini API</h2>
+        <div class="field">
+          <label for="apiKey">Вставте ваш апі ключ</label>
+          <div class="api-key-row">
+            <input type="password" id="apiKey" name="apiKey" autocomplete="new-password" inputmode="text" placeholder="AIzaSy...">
+            <button type="button" id="toggleKey" aria-pressed="false">Показати</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Секція для Тексту -->
+      <section aria-labelledby="text-heading">
+        <h2 id="text-heading">Текст для синтезу</h2>
+        <div class="field">
+          <label for="textInput">Напишіть або вставте будь якою мовою</label>
+          <textarea id="textInput" name="textInput" maxlength="5000" placeholder=""></textarea>
+          
+          <div class="char-count-row">
+            <div class="char-count" id="charCount" aria-live="polite">0 символів</div>
+            <button type="button" class="btn-small" id="clearTextBtn" aria-label="Очистити поле введення тексту">Очистити текст</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Секція Налаштувань -->
+      <section aria-labelledby="settings-heading">
+        <h2 id="settings-heading">Нижче оберіть модель, формат та голос</h2>
+
+        <fieldset>
+          <legend>Модель синтезу</legend>
+          <label class="radio-option" for="modelFlash">
+            <input type="radio" id="modelFlash" name="model" value="gemini-2.5-flash-preview-tts" checked aria-label="Gemini 2.5 Flash TTS. Швидка генерація, економна витрата лімітів. Чудово для повсякденних завдань.">
+            <span class="opt-text" aria-hidden="true">
+              <span class="opt-title">Gemini 2.5 Flash TTS</span>
+              <span class="opt-desc">Швидка генерація, економна витрата лімітів. Чудово для повсякденних завдань.</span>
+            </span>
+          </label>
+          <label class="radio-option" for="modelPro">
+            <input type="radio" id="modelPro" name="model" value="gemini-3.1-flash-tts-preview" aria-label="Gemini 3.1 Flash TTS. Вища якість дикції та інтонації. Оптимально для художніх текстів.">
+            <span class="opt-text" aria-hidden="true">
+              <span class="opt-title">Gemini 3.1 Flash TTS</span>
+              <span class="opt-desc">Вища якість дикції та інтонації. Оптимально для художніх текстів.</span>
+            </span>
+          </label>
+        </fieldset>
+
+        <!-- Вибір формату збереження файлу -->
+        <fieldset>
+          <legend>Формат завантаження файлу</legend>
+          <label class="radio-option" for="formatMp3">
+            <input type="radio" id="formatMp3" name="outputFormat" value="mp3" checked aria-label="Зберігати в MP3. Стиснутий аудіоформат, який займає менше місця і підтримується на всіх пристроях (кодується локально).">
+            <span class="opt-text" aria-hidden="true">
+              <span class="opt-title">Зберігати в MP3</span>
+              <span class="opt-desc">Стиснутий аудіоформат, який займає менше місця і підтримується на всіх пристроях (кодується локально).</span>
+            </span>
+          </label>
+          <label class="radio-option" for="formatWav">
+            <input type="radio" id="formatWav" name="outputFormat" value="wav" aria-label="Зберігати в WAV. Оригінальний нестиснутий звук найвищої якості без додаткової конвертації.">
+            <span class="opt-text" aria-hidden="true">
+              <span class="opt-title">Зберігати в WAV</span>
+              <span class="opt-desc">Оригінальний нестиснутий звук найвищої якості без додаткової конвертації.</span>
+            </span>
+          </label>
+        </fieldset>
+
+        <div class="field">
+          <label for="voiceSelect">Оберіть голос</label>
+          <select id="voiceSelect" name="voiceSelect"></select>
+          <p class="hint">Усього є 30 універсальних голосів. Модель автоматично розуміє мову тексту — один і той самий голос може якісно читати українською, англійською та іншими мовами.</p>
+        </div>
+
+        <div class="field">
+          <fieldset>
+            <legend>Контекст і стиль читання</legend>
+            <p class="hint">Впишіть деталі, щоб модель краще розуміла, як прочитати ваш текст. Усі поля опціональні.</p>
+            
+            <div class="field" style="margin-top: 14px;">
+              <label for="contextWhere">Де це відбувається?</label>
+              <input type="text" id="contextWhere" name="contextWhere" placeholder="Наприклад: у затишній кав'ярні, у студії телевізійного каналу, на темній парковці">
+              <p class="hint">Місце дії допомагає моделі зрозуміти атмосферу та тон.</p>
+            </div>
+
+            <div class="field">
+              <label for="contextWho">Хто читає текст?</label>
+              <input type="text" id="contextWho" name="contextWho" placeholder="Наприклад: доброзичлива подруга, телеведучий новин, таємничий закадровий голос">
+              <p class="hint">Описуйте персонажа або тип людини — це впливає на голос та манеру говоріння.</p>
+            </div>
+
+            <div class="field">
+              <label for="contextHow">Як саме прочитати?</label>
+              <input type="text" id="contextHow" name="contextHow" placeholder="Наприклад: щиро й з усмішкою, офіційним дикторським тоном, інтригуюче з глибокими паузами">
+              <p class="hint">Описуйте стиль, емоцію, темп та будь-які особливості читання.</p>
+            </div>
+
+            <p class="hint" style="margin-top: 14px; border-top: 1px solid var(--border); padding-top: 12px;">Якщо у вас великий текст, ви можете додатково написати теги в [квадратних дужках] у потрібних місцях основного тексту, щоб налаштувати стиль читання на окремих ділянках.</p>
+          </fieldset>
+        </div>
+      </section>
+
+      <!-- Головна кнопка запуску -->
+      <button type="submit" class="btn-primary" id="generateBtn">
+        Створити озвучення
+      </button>
+
+      <!-- Динамічний статус для екранних зчитувачів -->
+      <div id="status" role="status"></div>
+
+      <!-- Блок результату -->
+      <div id="resultBlock" style="display:none;" aria-labelledby="result-heading">
+        <h3 id="result-heading" class="sr-only">Отриманий аудіозапис</h3>
+        <audio id="audioPlayer" controls></audio>
+        <div class="result-actions">
+          <button type="button" class="btn-secondary" id="downloadBtn">
+            Зберегти файл MP3
+          </button>
+          <button type="button" class="btn-secondary" id="clearBtn">
+            Очистити результат
+          </button>
+        </div>
+      </div>
+
+    </form>
+  </main>
+
+  <footer>
+    Дані надсилаються безпосередньо до Google Generative Language API.<br>
+    Цей додаток працює локально у вашому браузері і не передає нам жодних ваших даних.
+  </footer>
+
+  <script>
+  (function(){
+    "use strict";
+
+    // Список доступних у Gemini 30 голосів
+    var VOICES = [
+      ["Zephyr", "Яскравий жіночий"], ["Puck", "Бадьорий чоловічий"], ["Charon", "Інформативний чоловічий"], ["Kore", "Впевнений жіночий"], ["Fenrir", "Схвильований чоловічий"],
+      ["Leda", "Молодий жіночий"], ["Orus", "Впевнений чоловічий"], ["Aoede", "Невимушений жіночий"], ["Callirrhoe", "Спокійний жіночий"], ["Autonoe", "Яскравий жіночий"],
+      ["Enceladus", "З придихом чоловічий"], ["Iapetus", "Чіткий чоловічий"], ["Umbriel", "Доброзичливий чоловічий"], ["Algieba", "М'який чоловічий"], ["Despina", "Ніжний жіночий"],
+      ["Erinome", "Чистий жіночий"], ["Algenib", "Хрипкий чоловічий"], ["Rasalgethi", "Інформативний чоловічий"], ["Laomedeia", "Бадьорий жіночий"], ["Achernar", "М'який жіночий"],
+      ["Alnilam", "Впевнений глибокий чоловічий"], ["Schedar", "Рівний чоловічий"], ["Gacrux", "Зрілий жіночий"], ["Pulcherrima", "Виразний жіночий"], ["Achird", "Дружній чоловічий"],
+      ["Zubenelgenubi", "Повсякденний чоловічий"], ["Vindemiatrix", "Лагідний жіночий"], ["Sadachbia", "Жвавий чоловічий"], ["Sadaltager", "Ерудований чоловічий"], ["Sulafat", "Впевнений теплий жіночий"]
+    ];
+
+    var STORAGE_KEY = "gemini_tts_api_key";
+
+    var els = {
+      apiKey: document.getElementById("apiKey"),
+      toggleKey: document.getElementById("toggleKey"),
+      textInput: document.getElementById("textInput"),
+      charCount: document.getElementById("charCount"),
+      clearTextBtn: document.getElementById("clearTextBtn"),
+      voiceSelect: document.getElementById("voiceSelect"),
+      contextWhere: document.getElementById("contextWhere"),
+      contextWho: document.getElementById("contextWho"),
+      contextHow: document.getElementById("contextHow"),
+      form: document.getElementById("ttsForm"),
+      generateBtn: document.getElementById("generateBtn"),
+      status: document.getElementById("status"),
+      resultBlock: document.getElementById("resultBlock"),
+      audioPlayer: document.getElementById("audioPlayer"),
+      downloadBtn: document.getElementById("downloadBtn"),
+      clearBtn: document.getElementById("clearBtn")
+    };
+
+    var lastBlob = null;
+    var lastObjectUrl = null;
+    var currentFormat = "mp3"; // "mp3" або "wav"
+
+    // ---- Web Worker для кодування MP3 у фоновому потоці ----
+    // Це не пришвидшує саме кодування, але звільняє основний потік,
+    // тож інтерфейс і VoiceOver не "зависають" під час обробки.
+    var mp3Worker = null;
+    var mp3WorkerReqId = 0;
+    var mp3WorkerCallbacks = {};
+
+    function getMp3Worker(){
+      if (mp3Worker) return mp3Worker;
+      var workerSource = [
+        'importScripts("https://cdnjs.cloudflare.com/ajax/libs/lamejs/1.2.1/lame.min.js");',
+        'self.onmessage = function(e){',
+        '  var id = e.data.id;',
+        '  try {',
+        '    var int16Samples = e.data.samples;',
+        '    var sampleRate = e.data.sampleRate;',
+        '    var mp3encoder = new lamejs.Mp3Encoder(1, sampleRate, 128);',
+        '    var mp3Data = [];',
+        '    var sampleBlockSize = 1152;',
+        '    for (var left = 0; left < int16Samples.length; left += sampleBlockSize) {',
+        '      var sampleChunk = int16Samples.subarray(left, left + sampleBlockSize);',
+        '      var mp3buf = mp3encoder.encodeBuffer(sampleChunk);',
+        '      if (mp3buf.length > 0) mp3Data.push(mp3buf);',
+        '    }',
+        '    var flushBuf = mp3encoder.flush();',
+        '    if (flushBuf.length > 0) mp3Data.push(flushBuf);',
+        '    self.postMessage({ id: id, ok: true, chunks: mp3Data });',
+        '  } catch(err) {',
+        '    self.postMessage({ id: id, ok: false, error: String(err && err.message ? err.message : err) });',
+        '  }',
+        '};'
+      ].join("\n");
+
+      var blob = new Blob([workerSource], { type: "application/javascript" });
+      mp3Worker = new Worker(URL.createObjectURL(blob));
+      mp3Worker.onmessage = function(e){
+        var id = e.data.id;
+        var cb = mp3WorkerCallbacks[id];
+        if (!cb) return;
+        delete mp3WorkerCallbacks[id];
+        if (e.data.ok) {
+          cb.resolve(new Blob(e.data.chunks, { type: "audio/mp3" }));
+        } else {
+          cb.reject(new Error(e.data.error || "Помилка кодування MP3 у фоновому потоці."));
+        }
+      };
+      mp3Worker.onerror = function(err){
+        // Якщо воркер повністю впав — відхиляємо всі запити, що очікують
+        Object.keys(mp3WorkerCallbacks).forEach(function(id){
+          mp3WorkerCallbacks[id].reject(new Error("Воркер кодування MP3 неочікувано зупинився."));
+          delete mp3WorkerCallbacks[id];
+        });
+      };
+      return mp3Worker;
+    }
+
+    // Асинхронна версія кодування PCM->MP3, що виконується у Web Worker
+    function pcmToMp3BlobAsync(base64Pcm, sampleRate){
+      return new Promise(function(resolve, reject){
+        try {
+          var binary = atob(base64Pcm);
+          var len = binary.length;
+          var buffer = new ArrayBuffer(len);
+          var view = new DataView(buffer);
+          for (var i = 0; i < len; i++) {
+            view.setUint8(i, binary.charCodeAt(i));
+          }
+          var int16Samples = new Int16Array(buffer);
+
+          var worker = getMp3Worker();
+          var id = ++mp3WorkerReqId;
+          mp3WorkerCallbacks[id] = { resolve: resolve, reject: reject };
+          worker.postMessage({ id: id, samples: int16Samples, sampleRate: sampleRate }, [int16Samples.buffer]);
+        } catch (err) {
+          // Якщо Worker недоступний у цьому браузері — кодуємо звичайним способом
+          try {
+            resolve(pcmToMp3Blob(base64Pcm, sampleRate));
+          } catch (fallbackErr) {
+            reject(fallbackErr);
+          }
+        }
+      });
+    }
+
+    // Ініціалізація випадаючого списку голосів
+    VOICES.forEach(function(v, idx){
+      var opt = document.createElement("option");
+      opt.value = v[0];
+      opt.textContent = v[0] + " — " + v[1];
+      if (idx === 3) opt.selected = true; // Kore за замовчуванням
+      els.voiceSelect.appendChild(opt);
+    });
+
+    // Відновлення збереженого ключа з localStorage
+    try {
+      var savedKey = window.localStorage.getItem(STORAGE_KEY);
+      if (savedKey) {
+        els.apiKey.value = savedKey;
+      }
+    } catch(e) {
+      // Ігноруємо помилки доступу до localStorage
+    }
+
+    // Збереження ключа при зміні
+    els.apiKey.addEventListener("change", function(){
+      try {
+        window.localStorage.setItem(STORAGE_KEY, els.apiKey.value);
+      } catch(e){}
+    });
+
+    // Показати/приховати ключ
+    els.toggleKey.addEventListener("click", function(){
+      var isShowing = els.apiKey.type === "text";
+      els.apiKey.type = isShowing ? "password" : "text";
+      els.toggleKey.textContent = isShowing ? "Показати" : "Показати";
+      els.toggleKey.setAttribute("aria-pressed", String(!isShowing));
+    });
+
+    // Розрахунок правильних закінчень для лічильника символів (українська локалізація)
+    function updateCharCount(){
+      var n = els.textInput.value.length;
+      els.charCount.textContent = n + " " + getSymbolWord(n) + " / максимум 5000 символів";
+    }
+
+    function getSymbolWord(n){
+      var mod10 = n % 10, mod100 = n % 100;
+      if (mod10 === 1 && mod100 !== 11) return "символ";
+      if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return "символи";
+      return "символів";
+    }
+
+    els.textInput.addEventListener("input", updateCharCount);
+    updateCharCount();
+
+    // Миттєве очищення текстового поля з поверненням фокусу
+    els.clearTextBtn.addEventListener("click", function(){
+      els.textInput.value = "";
+      updateCharCount();
+      els.textInput.focus();
+    });
+
+    // Оновлення статусу виконання операцій
+    function setStatus(message, state){
+      els.status.textContent = message;
+      if (state) {
+        els.status.setAttribute("data-state", state);
+        els.status.style.display = "block";
+      } else {
+        els.status.removeAttribute("data-state");
+        els.status.style.display = "none";
+      }
+    }
+
+    // Конвертація сирого PCM потоку (s16le, 24000Hz, Mono) у стандартний WAV файл
+    function pcmToWavBlob(base64Pcm, sampleRate, channels, bitsPerSample){
+      var binary = atob(base64Pcm);
+      var len = binary.length;
+      var pcmBytes = new Uint8Array(len);
+      for (var i = 0; i < len; i++) {
+        pcmBytes[i] = binary.charCodeAt(i);
+      }
+
+      var byteRate = sampleRate * channels * (bitsPerSample / 8);
+      var blockAlign = channels * (bitsPerSample / 8);
+      var dataSize = pcmBytes.length;
+      var buffer = new ArrayBuffer(44 + dataSize);
+      var view = new DataView(buffer);
+
+      function writeString(offset, str){
+        for (var j = 0; j < str.length; j++) {
+          view.setUint8(offset + j, str.charCodeAt(j));
+        }
+      }
+
+      writeString(0, "RIFF");
+      view.setUint32(4, 36 + dataSize, true);
+      writeString(8, "WAVE");
+      writeString(12, "fmt ");
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true); // Формат 1 - це PCM
+      view.setUint16(22, channels, true);
+      view.setUint32(24, sampleRate, true);
+      view.setUint32(28, byteRate, true);
+      view.setUint16(32, blockAlign, true);
+      view.setUint16(34, bitsPerSample, true);
+      writeString(36, "data");
+      view.setUint32(40, dataSize, true);
+
+      new Uint8Array(buffer, 44).set(pcmBytes);
+
+      return new Blob([buffer], { type: "audio/wav" });
+    }
+
+    // Локальна конвертація PCM (Base64) в MP3 за допомогою lamejs
+    function pcmToMp3Blob(base64Pcm, sampleRate) {
+      if (typeof lamejs === "undefined") {
+        throw new Error("Бібліотека lamejs не завантажилась. Будь ласка, перевірте з'єднання з інтернетом або виберіть збереження у форматі WAV.");
+      }
+
+      var binary = atob(base64Pcm);
+      var len = binary.length;
+      
+      // Перетворюємо байти у Int16Array, оскільки lamejs працює з 16-бітним знаком
+      var buffer = new ArrayBuffer(len);
+      var view = new DataView(buffer);
+      for (var i = 0; i < len; i++) {
+        view.setUint8(i, binary.charCodeAt(i));
+      }
+      
+      var int16Samples = new Int16Array(buffer);
+
+      // Створюємо енкодер для 1 каналу (моно) на частоті дискретизації від Google (зазвичай 24000 Гц) з бітрейтом 128 kbps
+      var mp3encoder = new lamejs.Mp3Encoder(1, sampleRate, 128);
+      var mp3Data = [];
+
+      var sampleBlockSize = 1152; // оптимальний блок для кодування в lamejs
+      for (var left = 0; left < int16Samples.length; left += sampleBlockSize) {
+        var sampleChunk = int16Samples.subarray(left, left + sampleBlockSize);
+        var mp3buf = mp3encoder.encodeBuffer(sampleChunk);
+        if (mp3buf.length > 0) {
+          mp3Data.push(mp3buf);
+        }
+      }
+
+      var mp3buf = mp3encoder.flush();
+      if (mp3buf.length > 0) {
+        mp3Data.push(mp3buf);
+      }
+
+      return new Blob(mp3Data, { type: "audio/mp3" });
+    }
+
+    // Отримання частоти дискретизації та розрядності з тексту mime типу
+    function parseAudioMime(mime){
+      var rate = 24000, bits = 16;
+      if (mime) {
+        var rateMatch = mime.match(/rate=(\d+)/);
+        if (rateMatch) rate = parseInt(rateMatch[1], 10);
+        var bitMatch = mime.match(/L(\d+)/i);
+        if (bitMatch) bits = parseInt(bitMatch[1], 10);
+      }
+      return { rate: rate, bits: bits };
+    }
+
+    // Очищення попереднього плеєра та блоку пам'яті
+    function clearResult(){
+      if (lastObjectUrl) {
+        URL.revokeObjectURL(lastObjectUrl);
+        lastObjectUrl = null;
+      }
+      lastBlob = null;
+      els.audioPlayer.removeAttribute("src");
+      els.audioPlayer.load();
+      els.resultBlock.style.display = "none";
+    }
+
+    els.clearBtn.addEventListener("click", function(){
+      clearResult();
+      setStatus("Результат повністю очищено.", "ok");
+    });
+
+    // Збереження отриманого файлу на пристрій (MP3 або WAV)
+    els.downloadBtn.addEventListener("click", function(){
+      if (!lastBlob) return;
+      var a = document.createElement("a");
+      var url = URL.createObjectURL(lastBlob);
+      a.href = url;
+      var stamp = new Date().toISOString().replace(/[:.]/g,"-").substring(0,19);
+      a.download = "gemini-tts-" + stamp + "." + currentFormat;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
+    });
+
+    // Обробка надсилання форми та запит до API
+    els.form.addEventListener("submit", function(ev){
+      ev.preventDefault();
+
+      var apiKey = els.apiKey.value.trim();
+      var text = els.textInput.value.trim();
+      var model = document.querySelector('input[name="model"]:checked').value;
+      var voice = els.voiceSelect.value;
+      var contextWhere = els.contextWhere.value.trim();
+      var contextWho = els.contextWho.value.trim();
+      var contextHow = els.contextHow.value.trim();
+      var selectFormat = document.querySelector('input[name="outputFormat"]:checked').value;
+
+      if (!apiKey) {
+        setStatus("Помилка: будь ласка, введіть ваш ключ Gemini API.", "error");
+        els.apiKey.focus();
+        return;
+      }
+      if (!text) {
+        setStatus("Помилка: напишіть або вставте текст для озвучення.", "error");
+        els.textInput.focus();
+        return;
+      }
+
+      // Комбінування контексту з трьох полів
+      var context = [];
+      if (contextWhere) context.push("Місце: " + contextWhere);
+      if (contextWho) context.push("Персонаж: " + contextWho);
+      if (contextHow) context.push("Манера читання: " + contextHow);
+      
+      var finalText = context.length > 0 
+        ? context.join(". ") + ".\n\n" + text
+        : text;
+      var endpoint = "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent";
+
+      var requestBody = {
+        contents: [{ parts: [{ text: finalText }] }],
+        generationConfig: {
+          responseModalities: ["AUDIO"],
+          speechConfig: {
+            voiceConfig: {
+              prebuiltVoiceConfig: { voiceName: voice }
+            }
+          }
+        }
+      };
+
+      els.generateBtn.disabled = true;
+      els.generateBtn.textContent = "Створення аудіо...";
+      setStatus("Надсилаємо запит до Google Generative Language API. Залежно від розміру тексту обробка може тривати від декількох секунд до декількох хвилин.", "busy");
+      clearResult();
+
+      fetch(endpoint, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": apiKey
+        },
+        body: JSON.stringify(requestBody)
+      })
+      .then(function(res){
+        return res.json().then(function(json){
+          if (!res.ok) {
+            var errStatus = json && json.error && json.error.status;
+            var errMsg = json && json.error && json.error.message;
+            if (errStatus === "RESOURCE_EXHAUSTED") {
+              throw new Error("QUOTA_EXCEEDED: " + (errMsg || ""));
+            }
+            var msg = errMsg ? errMsg : ("Помилка сервера з кодом " + res.status);
+            throw new Error(msg);
+          }
+          return json;
+        });
+      })
+      .then(function(data){
+        var candidates = data && data.candidates;
+        if (!candidates || !candidates.length) {
+          throw new Error("Модель не згенерувала аудіо. Спробуйте змінити текст або голос.");
+        }
+        var parts = candidates[0].content && candidates[0].content.parts;
+        if (!parts || !parts.length || !parts[0].inlineData) {
+          var finishReason = candidates[0].finishReason;
+          if (finishReason === "PROHIBITED_CONTENT") {
+            throw new Error("Запит заблоковано фільтром безпеки контенту. Переформулюйте текст.");
+          }
+          throw new Error("Аудіодані відсутні у відповіді від Gemini. (Причина завершення: " + (finishReason || "невідома") + ").");
+        }
+
+        var inline = parts[0].inlineData;
+        var audioInfo = parseAudioMime(inline.mimeType);
+
+        setStatus("Кодуємо аудіо в обраний формат...", "busy");
+
+        currentFormat = selectFormat;
+
+        var encodePromise;
+        if (currentFormat === "mp3") {
+          els.downloadBtn.textContent = "Зберегти файл MP3";
+          // Кодування виконується у фоновому Web Worker, тож інтерфейс не зависає
+          encodePromise = pcmToMp3BlobAsync(inline.data, audioInfo.rate);
+        } else {
+          els.downloadBtn.textContent = "Зберегти файл WAV";
+          encodePromise = Promise.resolve(pcmToWavBlob(inline.data, audioInfo.rate, 1, audioInfo.bits));
+        }
+
+        return encodePromise.then(function(blob){
+          lastBlob = blob;
+          lastObjectUrl = URL.createObjectURL(lastBlob);
+          els.audioPlayer.src = lastObjectUrl;
+          els.resultBlock.style.display = "block";
+
+          setStatus("Успішно згенеровано! Аудіофайл готовий до прослуховування.", "ok");
+
+          setTimeout(function(){
+            els.audioPlayer.focus();
+          }, 150);
+        });
+      })
+      .catch(function(err){
+        console.error(err);
+        if (err.message && err.message.indexOf("QUOTA_EXCEEDED:") === 0) {
+          setStatus("Ваш ключ вичерпав усі токени. Зачекайте, поки вони відновляться, або використайте інший ключ.", "error");
+        } else {
+          setStatus("Помилка генерації: " + err.message, "error");
+        }
+      })
+      .finally(function(){
+        els.generateBtn.disabled = false;
+        els.generateBtn.textContent = "Створити озвучення";
+      });
+    });
+
+  })();
+  </script>
+
+</body>
+</html>
